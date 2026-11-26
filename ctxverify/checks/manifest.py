@@ -56,6 +56,10 @@ def _load_pyproject(root: Path) -> dict:
     # Python 3.10 fallback: regex-extract requires-python only.
     m = re.search(r"requires-python\s*=\s*[\"']([^\"']+)[\"']", text)
     deps = re.findall(r"^\s*[\"']([A-Za-z0-9_.\-]+)", text, re.M)
+    # Inline form: dependencies = ["a", "b[extra]>=1"]
+    for arr in re.findall(r"^\s*dependencies\s*=\s*\[(.*?)\]\s*$", text,
+                         re.M | re.S):
+        deps += re.findall(r"[\"']([A-Za-z0-9_.\-]+)", arr)
     return {"requires-python": m.group(1) if m else None,
             "dependencies": deps}
 
