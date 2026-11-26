@@ -25,7 +25,7 @@ classifiers = [
 ctxverify = "ctxverify.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/CYPHERLYNX/ctxverify"
+Homepage = "https://github.com/X0D4N/SOAR-EDR-Playbook"
 
 [tool.setuptools.packages.find]
 include = ["ctxverify*"]
