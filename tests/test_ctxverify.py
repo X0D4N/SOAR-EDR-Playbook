@@ -17,7 +17,6 @@ from ctxverify import cli
 from ctxverify.checks import commands, dead_refs, manifest, staleness, symbols
 from ctxverify.discovery import build_context, discover_docs
 from ctxverify.findings import Verdict
-from ctxverify.report import summarize
 
 DAY = 86400
 
