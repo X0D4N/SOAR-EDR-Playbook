@@ -9,7 +9,6 @@ import sys
 import time
 from pathlib import Path
 
-import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -368,3 +367,91 @@ def test_dotted_dir_still_checked(tmp_path):
     findings = dead_refs.run(ctx_for(tmp_path))
     assert len(findings) == 1
     assert ".github/workflows" in findings[0].message
+
+
+# ------------------------------------------------------- staleness edges
+
+def test_staleness_boundary_not_flagged(tmp_path):
+    # rule is age_days > stale_days, so a file exactly at the threshold is fresh
+    make_repo(tmp_path, {"CLAUDE.md": "See `src/auth.py`.\n", "src/auth.py": "# x\n"})
+    git_commit(tmp_path, ["CLAUDE.md", "src/auth.py"], days_ago=180)
+    assert staleness.run(ctx_for(tmp_path), stale_days=180) == []
+
+
+def test_staleness_uncommitted_reference_skipped(tmp_path):
+    # file exists but has no git history: no timestamp, silently skipped
+    make_repo(tmp_path, {"CLAUDE.md": "See `src/auth.py`.\n", "src/auth.py": "# x\n"})
+    git_commit(tmp_path, ["CLAUDE.md"], days_ago=400)
+    assert staleness.run(ctx_for(tmp_path), stale_days=180) == []
+
+
+def test_staleness_dot_slash_prefix_resolved(tmp_path):
+    make_repo(tmp_path, {"CLAUDE.md": "See `./src/auth.py`.\n", "src/auth.py": "# x\n"})
+    git_commit(tmp_path, ["CLAUDE.md", "src/auth.py"], days_ago=400)
+    findings = staleness.run(ctx_for(tmp_path), stale_days=180)
+    assert len(findings) == 1
+    assert "src/auth.py" in findings[0].message
+
+
+def test_staleness_ignores_absolute_parent_and_non_paths(tmp_path):
+    make_repo(tmp_path, {
+        "CLAUDE.md": "See `/etc/passwd`, `../secret.py`, `notapath` and `two words`.\n",
+    })
+    git_commit(tmp_path, ["CLAUDE.md"], days_ago=400)
+    assert staleness.run(ctx_for(tmp_path), stale_days=180) == []
+
+
+def test_staleness_unreadable_doc_skipped(tmp_path):
+    make_repo(tmp_path, {"CLAUDE.md": "See `src/x.py`.\n", "src/x.py": "# x\n"})
+    git_commit(tmp_path, ["CLAUDE.md", "src/x.py"], days_ago=400)
+    os.chmod(tmp_path / "CLAUDE.md", 0)
+    try:
+        assert staleness.run(ctx_for(tmp_path), stale_days=180) == []
+    finally:
+        os.chmod(tmp_path / "CLAUDE.md", 0o644)
+
+
+def test_staleness_git_binary_missing_returns_empty(tmp_path, monkeypatch):
+    make_repo(tmp_path, {"CLAUDE.md": "See `src/x.py`.\n", "src/x.py": "# x\n"})
+
+    def boom(*a, **k):
+        raise OSError("no git binary")
+
+    monkeypatch.setattr(staleness.subprocess, "run", boom)
+    assert staleness.run(ctx_for(tmp_path), stale_days=180) == []
+
+
+def test_staleness_git_log_timeout_skips_file(tmp_path, monkeypatch):
+    make_repo(tmp_path, {"CLAUDE.md": "See `src/x.py`.\n", "src/x.py": "# x\n"})
+    git_commit(tmp_path, ["CLAUDE.md", "src/x.py"], days_ago=400)
+    real_run = staleness.subprocess.run
+
+    def flaky(cmd, *a, **k):
+        if "log" in cmd:
+            raise staleness.subprocess.TimeoutExpired(cmd, 30)
+        return real_run(cmd, *a, **k)
+
+    monkeypatch.setattr(staleness.subprocess, "run", flaky)
+    assert staleness.run(ctx_for(tmp_path), stale_days=180) == []
+
+
+def test_first_doc_mention_and_line(tmp_path):
+    make_repo(tmp_path, {
+        "CLAUDE.md": "intro\nSee `src/auth.py` here.\n",
+        "src/auth.py": "# x\n",
+    })
+    ctx = ctx_for(tmp_path)
+    assert staleness._first_doc_mention(ctx, "src/auth.py") == "CLAUDE.md"
+    assert staleness._first_doc_line(ctx, "src/auth.py") == 2
+
+
+# ------------------------------------------------------- discovery edges
+
+def test_discovery_explicit_edge_cases(tmp_path):
+    make_repo(tmp_path, {
+        "notes.md": "# n",
+        "docs/a.md": "# a", "docs/b.md": "# b", "docs/c.txt": "x",
+    })
+    docs = discover_docs(tmp_path, ["", "notes.md", "missing.md", "docs"])
+    names = sorted(d.name for d in docs)
+    assert names == ["a.md", "b.md", "notes.md"]

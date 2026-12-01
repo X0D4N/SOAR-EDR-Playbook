@@ -9,7 +9,6 @@ from pathlib import Path
 from . import __version__
 from .checks import commands, dead_refs, manifest, staleness, symbols
 from .discovery import build_context
-from .findings import Verdict
 from .report import render_json, render_markdown, render_text, summarize
 
 
