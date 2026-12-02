@@ -135,7 +135,7 @@ def run(ctx: ScanContext) -> list[Finding]:
         except OSError:
             continue
         for lineno, raw in _iter_symbol_mentions(text):
-            name = raw[:-2] if raw.endswith("()") else raw
+            name = raw.removesuffix("()")
             key = (str(rel), lineno, raw)
             if key in seen:
                 continue

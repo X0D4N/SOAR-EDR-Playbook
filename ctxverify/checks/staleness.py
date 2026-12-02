@@ -39,9 +39,9 @@ def _referenced_files(ctx: ScanContext) -> set[str]:
             for raw in candidates:
                 if not looks_like_path(raw):
                     continue
-                if raw.startswith("/") or raw.startswith(".."):
+                if raw.startswith(("/", "..")):
                     continue
-                target = raw[2:] if raw.startswith("./") else raw
+                target = raw.removeprefix("./")
                 if (ctx.root / target).is_file():
                     refs.add(target)
     return refs
@@ -51,7 +51,7 @@ def _last_commit_ts(root, relpath: str) -> int | None:
     try:
         proc = subprocess.run(
             ["git", "-C", str(root), "log", "-1", "--format=%ct", "--", relpath],
-            capture_output=True, text=True, timeout=30,
+            capture_output=True, text=True, timeout=30, check=False,
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -67,7 +67,7 @@ def _git_available(root) -> bool:
     try:
         proc = subprocess.run(
             ["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],
-            capture_output=True, text=True, timeout=15,
+            capture_output=True, text=True, timeout=15, check=False,
         )
         return proc.returncode == 0
     except (OSError, subprocess.TimeoutExpired):

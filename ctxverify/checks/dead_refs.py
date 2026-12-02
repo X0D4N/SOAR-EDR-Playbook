@@ -46,7 +46,7 @@ def run(ctx: ScanContext) -> list[Finding]:
                 continue  # absolute path: out of scope
             if raw.startswith(".."):
                 continue  # escapes the repo: out of scope
-            target = raw[2:] if raw.startswith("./") else raw
+            target = raw.removeprefix("./")
             key = (str(rel), lineno, target)
             if key in seen:
                 continue

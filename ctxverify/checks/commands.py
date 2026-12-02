@@ -104,9 +104,9 @@ def run(ctx: ScanContext) -> list[Finding]:
             for tok in _strip_flags(tokens[1:]):
                 if not looks_like_path(tok):
                     continue
-                if tok.startswith("/") or tok.startswith(".."):
+                if tok.startswith(("/", "..")):
                     continue
-                target = tok[2:] if tok.startswith("./") else tok
+                target = tok.removeprefix("./")
                 # Trailing slashes are fine; strip them for the exists check.
                 if not (ctx.root / target.rstrip("/")).exists():
                     findings.append(Finding(
