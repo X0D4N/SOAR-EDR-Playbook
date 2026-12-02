@@ -53,9 +53,7 @@ def looks_like_path(text: str) -> bool:
         return True
     # Bare filename: only with a recognised extension.
     dot = s.rfind(".")
-    if dot > 0 and s[dot:].lower() in PATH_EXTS:
-        return True
-    return False
+    return bool(dot > 0 and s[dot:].lower() in PATH_EXTS)
 
 
 def strip_anchor(target: str) -> str:

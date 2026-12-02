@@ -52,8 +52,8 @@ def render_json(findings: list[Finding]) -> str:
 def render_markdown(findings: list[Finding], root_name: str) -> str:
     summary = summarize(findings)
     lines = [f"# ctxverify report: {root_name}", "",
-             f"**{summary['errors']} errors, {summary['warnings']} warnings "
-             f"-> {summary['verdict']}**", ""]
+             (f"**{summary['errors']} errors, {summary['warnings']} warnings "
+              f"-> {summary['verdict']}**"), ""]
     if findings:
         lines += ["| Check | Location | Verdict | Finding |",
                   "|---|---|---|---|"]
