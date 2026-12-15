@@ -10,6 +10,8 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # A hung test should not hold a runner for the six-hour default.
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       # 3.10 is the floor the package claims; 3.12 is what most people run it on.
