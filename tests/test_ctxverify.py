@@ -89,6 +89,33 @@ def test_dead_ref_markdown_link_and_existing_ok(tmp_path):
     assert "missing.md" in findings[0].message
 
 
+def test_sibling_link_in_a_subdirectory_doc_is_not_dead(tmp_path):
+    # GitHub resolves these against docs/sub/, so a reader sees them work.
+    make_repo(tmp_path, {
+        "docs/sub/a.md": "See [the guide](b.md) and ![shot](images/pic.png).\n",
+        "docs/sub/b.md": "# b\n",
+        "docs/sub/images/pic.png": "x",
+    })
+    assert dead_refs.run(ctx_for(tmp_path)) == []
+
+
+def test_missing_sibling_link_in_a_subdirectory_doc_is_dead(tmp_path):
+    make_repo(tmp_path, {
+        "docs/sub/a.md": "See [the guide](gone.md).\n",
+        "docs/sub/b.md": "# b\n",
+    })
+    findings = dead_refs.run(ctx_for(tmp_path))
+    assert len(findings) == 1 and "gone.md" in findings[0].message
+
+
+def test_root_relative_link_from_a_subdirectory_doc_still_resolves(tmp_path):
+    make_repo(tmp_path, {
+        "docs/sub/a.md": "See `src/real.py`.\n",
+        "src/real.py": "x = 1\n",
+    })
+    assert dead_refs.run(ctx_for(tmp_path)) == []
+
+
 def test_url_ignored(tmp_path):
     make_repo(tmp_path, {
         "README.md": "[site](https://example.com/lib.py) and `https://x.io/a.py`\n",

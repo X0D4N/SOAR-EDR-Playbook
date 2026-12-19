@@ -3,6 +3,10 @@
 Extracts file paths mentioned in docs (markdown links, backticked paths,
 quoted paths) and verifies each one exists in the repo. Missing targets are
 ERROR findings with file:line.
+
+A path is resolved the way a reader resolves it: relative to the document that
+mentions it first, then relative to the repo root. A doc one directory down that
+links its own neighbour (`[b](b.md)`) is therefore live, not dead.
 """
 
 from __future__ import annotations
@@ -38,6 +42,7 @@ def run(ctx: ScanContext) -> list[Finding]:
             text = (ctx.root / rel).read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
+        doc_dir = (ctx.root / rel).parent
         for lineno, raw in _iter_candidates(text):
             if not looks_like_path(raw):
                 continue
@@ -51,7 +56,13 @@ def run(ctx: ScanContext) -> list[Finding]:
             if key in seen:
                 continue
             seen.add(key)
-            if not (ctx.root / target).exists():
+            # Resolve next to the document first (how a reader follows the link),
+            # then from the repo root (how the earlier version resolved every
+            # path). Only a target missing from both is dead.
+            if not any(
+                candidate.exists()
+                for candidate in (doc_dir / target, ctx.root / target)
+            ):
                 findings.append(Finding(
                     check="dead-refs",
                     verdict=Verdict.ERROR,
