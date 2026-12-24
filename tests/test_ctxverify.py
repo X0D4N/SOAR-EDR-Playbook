@@ -264,6 +264,28 @@ def test_command_ok(tmp_path, monkeypatch):
     assert commands.run(ctx_for(tmp_path)) == []
 
 
+def test_command_path_resolved_next_to_document(tmp_path, monkeypatch):
+    """A doc that says `pytest tests/` means its own tests/, not the root's."""
+    make_repo(tmp_path, {
+        "docs/GUIDE.md": "```\npytest tests/\n```\n",
+        "docs/tests/test_x.py": "x = 1\n",
+    })
+    monkeypatch.setattr("shutil.which", lambda _: "/usr/bin/pytest")
+    assert commands.run(ctx_for(tmp_path)) == []
+
+
+def test_command_option_value_is_checked_as_path(tmp_path, monkeypatch):
+    """`--rootdir=gone/` carries a path in the same token."""
+    make_repo(tmp_path, {
+        "CLAUDE.md": "```\npytest --rootdir=gone/ tests/\n```\n",
+        "tests/test_x.py": "x = 1\n",
+    })
+    monkeypatch.setattr("shutil.which", lambda _: "/usr/bin/pytest")
+    findings = commands.run(ctx_for(tmp_path))
+    assert any(f.verdict == Verdict.ERROR and "gone/" in f.message
+               for f in findings)
+
+
 def test_command_missing_binary_is_warn(tmp_path, monkeypatch):
     make_repo(tmp_path, {
         "CLAUDE.md": "Run `pytest tests/`.\n",

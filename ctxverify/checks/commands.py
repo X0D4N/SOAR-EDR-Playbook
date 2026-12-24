@@ -3,7 +3,9 @@
 Extracts runnable commands from docs (fenced code blocks, ``$``-prefixed
 lines, and backticked invocations of known runners) and verifies:
 
-* every path-like argument exists in the repo (missing -> ERROR)
+* every path-like argument exists (missing -> ERROR), resolved next to the
+  document that names it first and then from the repo root, the way a reader
+  runs the command from the doc's own directory
 * the runner binary exists on PATH (missing -> WARN, environment-dependent)
 """
 
@@ -64,6 +66,12 @@ def _strip_flags(tokens: list[str]) -> list[str]:
             skip_next = False
             continue
         if tok.startswith("-"):
+            # A --flag=value carries its value in the same token; the value
+            # can be a path (`--rootdir=tests`, `--cov=src`) and is worth
+            # checking, so it goes back into the candidate list.
+            if "=" in tok:
+                out.append(tok.split("=", 1)[1])
+                continue
             # Flags that take a value: -m, -k, -o, --junitxml etc. We cannot
             # know which; treat -x (single short) as standalone and swallow
             # the next token only for a small known set.
@@ -101,6 +109,7 @@ def run(ctx: ScanContext) -> list[Finding]:
                     message=f"command references `{runner}` which is not on PATH",
                     detail=f"`{cmd}`",
                 ))
+            doc_dir = (ctx.root / rel).parent
             for tok in _strip_flags(tokens[1:]):
                 if not looks_like_path(tok):
                     continue
@@ -108,10 +117,16 @@ def run(ctx: ScanContext) -> list[Finding]:
                     continue
                 target = tok.removeprefix("./")
                 # Trailing slashes are fine; strip them for the exists check.
-                if not (ctx.root / target.rstrip("/")).exists():
-                    findings.append(Finding(
-                        check="commands", verdict=Verdict.ERROR, path=str(rel), line=lineno,
-                        message=f"command references missing path `{target}`",
-                        detail=f"`{cmd}`",
-                    ))
+                rel_target = target.rstrip("/")
+                # Resolve next to the document first (a doc that tells the
+                # reader to run `pytest tests/` means its own tests/), then
+                # from the repo root.
+                if ((doc_dir / rel_target).exists()
+                        or (ctx.root / rel_target).exists()):
+                    continue
+                findings.append(Finding(
+                    check="commands", verdict=Verdict.ERROR, path=str(rel), line=lineno,
+                    message=f"command references missing path `{target}`",
+                    detail=f"`{cmd}`",
+                ))
     return findings
