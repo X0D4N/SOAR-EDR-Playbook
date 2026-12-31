@@ -42,8 +42,19 @@ def _referenced_files(ctx: ScanContext) -> set[str]:
                 if raw.startswith(("/", "..")):
                     continue
                 target = raw.removeprefix("./")
-                if (ctx.root / target).is_file():
-                    refs.add(target)
+                # Resolve next to the document first, then from the repo root,
+                # the same way dead-refs and commands do: a guide that says
+                # `run.py` means its own neighbour, and skipping that would
+                # silently leave the file unchecked.
+                for base in ((ctx.root / rel).parent, ctx.root):
+                    candidate = base / target
+                    if not candidate.is_file():
+                        continue
+                    try:
+                        refs.add(str(candidate.relative_to(ctx.root)))
+                    except ValueError:
+                        pass
+                    break
     return refs
 
 

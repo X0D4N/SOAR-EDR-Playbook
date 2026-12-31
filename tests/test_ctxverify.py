@@ -187,6 +187,18 @@ def test_fresh_reference_not_flagged(tmp_path):
     assert staleness.run(ctx_for(tmp_path), stale_days=180) == []
 
 
+def test_stale_file_next_to_its_doc_is_checked(tmp_path):
+    """A doc in docs/ that names its own neighbour must still be checked."""
+    make_repo(tmp_path, {
+        "docs/GUIDE.md": "See `helper.py`.\n",
+        "docs/helper.py": "# x\n",
+    })
+    git_commit(tmp_path, ["docs/GUIDE.md", "docs/helper.py"], days_ago=400)
+    findings = staleness.run(ctx_for(tmp_path), stale_days=180)
+    assert len(findings) == 1
+    assert "docs/helper.py" in findings[0].message
+
+
 def test_staleness_skipped_without_git(tmp_path):
     make_repo(tmp_path, {
         "CLAUDE.md": "See `src/auth.py`.\n",
